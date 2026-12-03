@@ -25,6 +25,8 @@
         <article class="card"><span>Taskuri efectuate</span><strong id="doneCount">0 / 0</strong></article>
         <article class="card"><span>Plăți efectuate</span><strong id="paidTotal" class="green">0 $</strong></article>
         <article class="card"><span>Plăți restante</span><strong id="unpaidTotal" class="yellow">0 $</strong></article>
+        <article class="card"><span>Sancțiuni de plată</span><strong id="sancOwedTotal" class="red">0 $</strong></article>
+        <article class="card"><span>Sancțiuni încasate</span><strong id="sancCashedTotal" class="green">0 $</strong></article>
       </div>
       <section class="card controls">
         <div class="field"><label>Săptămâna</label><input type="week" id="week"></div>
@@ -35,6 +37,26 @@
       </section>
       <div class="table-wrap card"><table><thead><tr><th>Membru</th><th>Grad</th><th>Status săptămânal</th><th>Task efectuat</th><th>Plătit</th><th class="admin-only">Acțiuni</th></tr></thead><tbody id="membersBody"></tbody></table><div id="empty" class="empty">Nu există membri. Administratorul poate adăuga primul membru.</div></div>
       <p class="footnote">Scutit și Inactivitate nu intră în calculele taskurilor și plăților. Modificările sunt salvate în baza de date online.</p>
+
+      <section class="sanctions" id="sanctions">
+        <div class="welcome"><div><div class="eyebrow red-eyebrow">SANCȚIUNI</div><h2>Sancțiuni pentru plăți întârziate</h2><p class="muted" id="sancRule"></p></div></div>
+        <div id="sancSetup" class="card notice hidden">Secțiunea de sancțiuni nu este activă încă: rulează scriptul <b>sanctiuni.sql</b> în Supabase &gt; SQL Editor, apoi apasă „Reîmprospătează”.</div>
+        <div id="sancMain">
+          <section class="card controls">
+            <p class="deadline" id="sancDeadline"></p>
+            <div class="seg"><button class="tab active" data-sanc-filter="owed">De plată</button><button class="tab" data-sanc-filter="week">Săptămâna selectată</button><button class="tab" data-sanc-filter="all">Toate</button></div>
+          </section>
+          <section class="card controls admin-only" id="sancSettings">
+            <div class="field"><label>Sumă / sancțiune ($)</label><input type="number" id="sancAmount" min="0" step="1000"></div>
+            <div class="field"><label>Ziua termenului</label><select id="sancDay"><option value="1">Luni</option><option value="2">Marți</option><option value="3">Miercuri</option><option value="4">Joi</option><option value="5">Vineri</option><option value="6">Sâmbătă</option><option value="7">Duminică</option></select></div>
+            <div class="field small"><label>Ora (0–23)</label><input type="number" id="sancHour" min="0" max="23"></div>
+            <div class="field"><label>Se aplică de la săptămâna</label><input type="week" id="sancSince"></div>
+            <button id="sancSave" class="secondary">Salvează setările</button>
+          </section>
+          <div class="table-wrap card"><table><thead><tr><th>Membru</th><th>Săptămâna</th><th>Plata taskului</th><th>Sancțiuni</th><th>De plată</th><th>Sancțiune plătită</th><th>Anulată</th></tr></thead><tbody id="sancBody"></tbody></table><div id="sancEmpty" class="empty">Nimeni nu are sancțiuni neplătite.</div></div>
+          <p class="footnote">Prima sancțiune se dă la termen, apoi încă una la fiecare 24 de ore, până când plata taskului este bifată. Ora plății este salvată automat de server când bifezi „Plătit”. Dacă ai bifat plata târziu din greșeală, folosește „Anulată”.</p>
+        </div>
+      </section>
     </section>
   </main>
 </div>
