@@ -32,7 +32,7 @@ function fmtLeft(ms){const m=Math.max(0,Math.ceil(ms/60000)),h=Math.floor(m/60);
 function recordFor(memberId,key){return key===$("week").value&&records[memberId]?records[memberId]:allRecords[`${memberId}|${key}`]||{status:"Activ",done:false,paid:false}}
 function sanctionInfo(m,key,r){
   const res={count:0,paidCount:Number(r.sanction_paid_count)||0,waived:!!r.sanction_waived,deadline:deadlineOf(key),next:null,owed:0,cashed:0};
-  if(!sancReady||(r.status||"Activ")!=="Activ"||key<sanc.since)return res;
+  if(!sancReady||(r.status||"Activ")!=="Activ"||r.done||key<sanc.since)return res; // task efectuat = fara sanctiune
   if(m.created_at&&new Date(m.created_at).getTime()>res.deadline)return res; // membru adaugat dupa termen
   const now=Date.now();let end;
   if(r.paid){if(!r.paid_at)return res;end=new Date(r.paid_at).getTime()}else end=now;
@@ -82,7 +82,7 @@ function renderSanctions(){
   $("sancSetup").classList.toggle("hidden",sancReady);$("sancMain").classList.toggle("hidden",!sancReady);
   if(!sancReady){$("sancOwedTotal").textContent="—";$("sancCashedTotal").textContent="—";return}
   const wk=$("week").value;
-  $("sancRule").textContent=`${money(sanc.amount)} la fiecare 24 h pentru cine nu a plătit taskul până ${DAY_NAMES[sanc.day].toLowerCase()} la ${String(sanc.hour).padStart(2,"0")}:00. Se aplică de la săptămâna ${sanc.since}.`;
+  $("sancRule").textContent=`${money(sanc.amount)} la fiecare 24 h pentru cine nu a plătit taskul până ${DAY_NAMES[sanc.day].toLowerCase()} la ${String(sanc.hour).padStart(2,"0")}:00. Cei cu taskul efectuat nu sunt sancționați. Se aplică de la săptămâna ${sanc.since}.`;
   const dl=deadlineOf(wk);
   $("sancDeadline").textContent=wk<sanc.since?`Săptămâna ${wk} este înainte de pornirea sancțiunilor.`:`Termen săptămâna ${wk}: ${fmtDate(dl)}${Date.now()<dl?` (peste ${fmtLeft(dl-Date.now())})`:" (a trecut)"}`;
   // toate saptamanile de la "since" pana la cea curenta (si cea selectata, daca e mai noua)
