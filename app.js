@@ -9,6 +9,8 @@ const roles = ["Vice President","Treasurer","Sergent","Enforcer","Road Captain",
 let supabase = null, currentUser = null, isAdmin = false, members = [], records = {}, amount = 740000, loginMode = "admin", editingId = null;
 // Sanctiuni: allRecords = toate inregistrarile de la "sanctions_since" incoace, cheie `${member_id}|${week_key}`
 let allRecords = {}, sanc = {amount:150000, day:4, hour:20, since:weekNow()}, sancReady = true, sancFilter = "owed";
+// Linkurile din e-mailurile de invitatie / resetare vin cu #...&type=invite sau type=recovery: atunci cerem parola noua.
+let needsPassword = ["invite","recovery"].includes(new URLSearchParams(location.hash.slice(1)).get("type"));
 const configured = !SUPABASE_URL.startsWith("PASTE_") && !SUPABASE_ANON_KEY.startsWith("PASTE_");
 
 function notify(msg){const t=$("toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",2600)}
@@ -127,7 +129,9 @@ async function setMemberStatus(memberId,status){await updateRecord(memberId,{sta
 function showApp(){ $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("userArea").classList.remove("hidden");$("roleLabel").textContent=isAdmin?"ADMINISTRATOR":"DOAR VIZUALIZARE";$("accessText").textContent=isAdmin?"Ai acces complet de administrare.":"Ai acces doar pentru vizualizare.";document.body.classList.toggle("is-admin",isAdmin)}
 async function startSession(){
  const {data:{user},error}=await supabase.auth.getUser();if(error||!user)return;
- currentUser=user;const {data:profile,error:pe}=await supabase.from("profiles").select("role").eq("id",user.id).single();if(pe){await supabase.auth.signOut();throw pe}
+ currentUser=user;
+ if(needsPassword){$("loginView").classList.add("hidden");$("passwordEmail").textContent=user.email||"";$("passwordView").classList.remove("hidden");return}
+ const {data:profile,error:pe}=await supabase.from("profiles").select("role").eq("id",user.id).single();if(pe){await supabase.auth.signOut();throw pe}
  isAdmin=profile.role==="admin";showApp();await loadData();
 }
 function openMember(id=null){editingId=id;const m=members.find(x=>x.id===id);$("dialogTitle").textContent=m?"Editează membru":"Adaugă membru";$("memberName").value=m?.name||"";$("memberRole").value=m?.grade||roles[0];$("memberStatus").value=weekRecord(id||"").status||"Activ";$("memberDialog").showModal()}
@@ -138,8 +142,13 @@ async function saveMember(e){e.preventDefault();if(!canEdit())return;const paylo
  const id=editingId||result.data.id;await updateRecord(id,{status:$("memberStatus").value});$("memberDialog").close();await loadData();notify("Membru salvat")}
 async function login(e){e.preventDefault();$("loginError").textContent="";const email=$("email").value.trim(),password=$("password").value;const {error}=await supabase.auth.signInWithPassword({email,password});if(error){$("loginError").textContent="Date de conectare incorecte sau cont neconfigurat.";return}try{await startSession()}catch(err){$("loginError").textContent=err.message}}
 function setMode(mode){loginMode=mode;$("adminTab").classList.toggle("active",mode==="admin");$("viewerTab").classList.toggle("active",mode==="viewer");$("emailLabel").textContent=mode==="admin"?"E-mail administrator":"E-mail comun de vizualizare";$("email").placeholder=mode==="admin"?"adresa administratorului":"adresa contului comun";$("email").value=mode==="viewer"?"vizualizare@elburro.ro":""}
+async function savePassword(e){e.preventDefault();$("passwordError").textContent="";const p=$("newPassword").value;
+ if(p!==$("newPassword2").value){$("passwordError").textContent="Parolele nu coincid.";return}
+ const {error}=await supabase.auth.updateUser({password:p});if(error){$("passwordError").textContent=error.message;return}
+ needsPassword=false;history.replaceState(null,"",location.pathname);$("passwordView").classList.add("hidden");notify("Parola a fost salvată");
+ try{await startSession()}catch(err){alert(err.message)}}
 async function logout(){await supabase.auth.signOut();location.reload()}
-$("adminTab").onclick=()=>setMode("admin");$("viewerTab").onclick=()=>setMode("viewer");$("loginForm").onsubmit=login;$("logoutBtn").onclick=logout;
+$("adminTab").onclick=()=>setMode("admin");$("viewerTab").onclick=()=>setMode("viewer");$("loginForm").onsubmit=login;$("passwordForm").onsubmit=savePassword;$("logoutBtn").onclick=logout;
 $("addBtn").onclick=()=>openMember();$("memberForm").onsubmit=saveMember;$("cancelBtn").onclick=()=>$("memberDialog").close();
 $("refreshBtn").onclick=()=>loadData().catch(e=>alert(e.message));$("week").value=weekNow();$("week").onchange=()=>loadData().catch(e=>alert(e.message));$("search").oninput=render;$("filter").onchange=render;
 $("amount").onchange=async()=>{if(!canEdit())return;const v=Math.max(0,Number($("amount").value)||0);const {error}=await supabase.from("app_settings").upsert({id:1,task_amount:v});if(error){alert(error.message);return}amount=v;render();notify("Valoarea taskului a fost actualizată")};
@@ -147,4 +156,4 @@ $("sancSave").onclick=()=>saveSancSettings().catch(e=>alert(e.message));
 document.querySelectorAll("[data-sanc-filter]").forEach(b=>b.onclick=()=>{sancFilter=b.dataset.sancFilter;document.querySelectorAll("[data-sanc-filter]").forEach(x=>x.classList.toggle("active",x===b));renderSanctions()});
 setInterval(()=>{if(!$("appView").classList.contains("hidden"))render()},60000); // sanctiunile si numaratoarea se actualizeaza singure
 if(!configured){$("loginError").textContent="Aplicația nu este încă legată la Supabase. Urmează pașii din README."; $("loginForm").querySelector("button").disabled=true}
-else{supabase=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);supabase.auth.onAuthStateChange((_event)=>{setTimeout(()=>startSession().catch(console.error),0)});startSession().catch(e=>{$("loginError").textContent=e.message})}
+else{supabase=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);supabase.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY")needsPassword=true;setTimeout(()=>startSession().catch(console.error),0)});startSession().catch(e=>{$("loginError").textContent=e.message})}
