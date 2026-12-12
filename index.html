@@ -18,6 +18,14 @@
         <button class="primary full" type="submit">Conectare</button><p id="loginError" class="error"></p>
       </form>
     </section>
+    <section id="passwordView" class="login card hidden">
+      <div class="eyebrow">CONT NOU</div><h1>Setează parola</h1><p class="muted">Alege parola cu care te vei conecta de acum înainte (<span id="passwordEmail"></span>).</p>
+      <form id="passwordForm">
+        <label>Parolă nouă</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="minimum 8 caractere" required>
+        <label>Repetă parola</label><input id="newPassword2" type="password" autocomplete="new-password" minlength="8" placeholder="aceeași parolă" required>
+        <button class="primary full" type="submit">Salvează parola</button><p id="passwordError" class="error"></p>
+      </form>
+    </section>
     <section id="appView" class="hidden">
       <div class="welcome"><div><div class="eyebrow">PANOU DE CONTROL</div><h1>Taskuri săptămânale</h1><p class="muted" id="accessText"></p></div><button id="refreshBtn" class="secondary">↻ Reîmprospătează</button></div>
       <div class="stats">
