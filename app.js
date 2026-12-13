@@ -7,6 +7,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const $ = id => document.getElementById(id);
 const roles = ["Vice President","Treasurer","Sergent","Enforcer","Road Captain","Membru","Prospect"];
 const takers = ["Ioan Gaina","Bomba","Duti"]; // administratorii care pot lua taskul
+let myName = null; // numele administratorului conectat (profiles.taker_name)
 let supabase = null, currentUser = null, isAdmin = false, members = [], records = {}, amount = 740000, loginMode = "admin", editingId = null;
 // Sanctiuni: allRecords = toate inregistrarile de la "sanctions_since" incoace, cheie `${member_id}|${week_key}`
 let allRecords = {}, sanc = {amount:150000, day:4, hour:20, since:weekNow()}, sancReady = true, sancFilter = "owed";
@@ -71,9 +72,9 @@ async function render(){
     const taskCell=tr.children[3],payCell=tr.children[4],takeCell=tr.children[5],actions=tr.children[6];
     if(status==="Activ"){
       const task=document.createElement("input");task.type="checkbox";task.className="check";task.checked=!!r.done;task.disabled=!canEdit();task.onchange=()=>updateRecord(m.id,{done:task.checked});taskCell.append(task,document.createTextNode(r.done?" Efectuat":" Restant"));
-      const paidBox=document.createElement("input");paidBox.type="checkbox";paidBox.className="check";paidBox.checked=!!r.paid;paidBox.disabled=!canEdit();paidBox.onchange=()=>updateRecord(m.id,{paid:paidBox.checked});payCell.append(paidBox,document.createTextNode(r.paid?" Plătit":" Neplătit"));
+      const paidBox=document.createElement("input");paidBox.type="checkbox";paidBox.className="check";paidBox.checked=!!r.paid;paidBox.disabled=!canEdit();paidBox.onchange=()=>updateRecord(m.id,{paid:paidBox.checked,taken_by:paidBox.checked?myName:null});payCell.append(paidBox,document.createTextNode(r.paid?" Plătit":" Neplătit"));
       const si=sanctionInfo(m,$("week").value,r);if(si.count&&!si.waived){const b=document.createElement("span");b.className="sanc-badge"+(si.owed?"":" ok");b.title=`${si.count} sancțiuni`;b.textContent=si.owed?`+${money(si.owed)}`:"sancț. plătită";payCell.append(b)}
-      if(canEdit()){const s=document.createElement("select");s.style.minWidth="130px";s.add(new Option("— alege —",""));for(const t of takers)s.add(new Option(t,t));s.value=r.taken_by||"";s.onchange=()=>updateRecord(m.id,{taken_by:s.value||null});takeCell.append(s)}else takeCell.textContent=r.taken_by||"—";
+      if(canEdit()&&r.paid){const s=document.createElement("select");s.style.minWidth="130px";s.add(new Option("— alege —",""));for(const t of takers)s.add(new Option(t,t));s.value=r.taken_by||"";s.onchange=()=>updateRecord(m.id,{taken_by:s.value||null});takeCell.append(s)}else takeCell.textContent=(r.paid&&r.taken_by)||"—";
     }else{taskCell.textContent="Nu se aplică";payCell.textContent="Nu se aplică";takeCell.textContent="Nu se aplică"}
     if(canEdit()){actions.innerHTML=`<button class="smallbtn" data-edit="${m.id}">Editează</button><button class="smallbtn delete" data-delete="${m.id}">Șterge</button>`}
     body.append(tr);
@@ -134,8 +135,8 @@ async function startSession(){
  const {data:{user},error}=await supabase.auth.getUser();if(error||!user)return;
  currentUser=user;
  if(needsPassword){$("loginView").classList.add("hidden");$("passwordEmail").textContent=user.email||"";$("passwordView").classList.remove("hidden");return}
- const {data:profile,error:pe}=await supabase.from("profiles").select("role").eq("id",user.id).single();if(pe){await supabase.auth.signOut();throw pe}
- isAdmin=profile.role==="admin";showApp();await loadData();
+ const {data:profile,error:pe}=await supabase.from("profiles").select("role,taker_name").eq("id",user.id).single();if(pe){await supabase.auth.signOut();throw pe}
+ isAdmin=profile.role==="admin";myName=profile.taker_name||null;showApp();await loadData();
 }
 function openMember(id=null){editingId=id;const m=members.find(x=>x.id===id);$("dialogTitle").textContent=m?"Editează membru":"Adaugă membru";$("memberName").value=m?.name||"";$("memberRole").value=m?.grade||roles[0];$("memberStatus").value=weekRecord(id||"").status||"Activ";$("memberDialog").showModal()}
 async function deleteMember(id){const m=members.find(x=>x.id===id);if(!confirm(`Ștergi membrul ${m.name}? Înregistrările săptămânale asociate vor fi șterse automat.`))return;const {error}=await supabase.from("members").delete().eq("id",id);if(error){alert(error.message);return}await loadData();notify("Membru șters")}
