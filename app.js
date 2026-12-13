@@ -6,6 +6,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 
 const $ = id => document.getElementById(id);
 const roles = ["Vice President","Treasurer","Sergent","Enforcer","Road Captain","Membru","Prospect"];
+const takers = ["Ioan Gaina","Bomba","Duti"]; // administratorii care pot lua taskul
 let supabase = null, currentUser = null, isAdmin = false, members = [], records = {}, amount = 740000, loginMode = "admin", editingId = null;
 // Sanctiuni: allRecords = toate inregistrarile de la "sanctions_since" incoace, cheie `${member_id}|${week_key}`
 let allRecords = {}, sanc = {amount:150000, day:4, hour:20, since:weekNow()}, sancReady = true, sancFilter = "owed";
@@ -66,13 +67,14 @@ async function render(){
     if((filter!=="all"&&status!==filter)||!m.name.toLocaleLowerCase("ro").includes(q))continue;
     const tr=document.createElement("tr");
     const statusClass=status==="Scutit"?"ex":status==="Inactivitate"?"in":"";
-    tr.innerHTML=`<td><div class="name">${escapeHtml(m.name)}</div></td><td>${escapeHtml(m.grade)}</td><td><span class="status ${statusClass}">${escapeHtml(status)}</span></td><td></td><td></td><td class="admin-only"></td>`;
-    const taskCell=tr.children[3],payCell=tr.children[4],actions=tr.children[5];
+    tr.innerHTML=`<td><div class="name">${escapeHtml(m.name)}</div></td><td>${escapeHtml(m.grade)}</td><td><span class="status ${statusClass}">${escapeHtml(status)}</span></td><td></td><td></td><td></td><td class="admin-only"></td>`;
+    const taskCell=tr.children[3],payCell=tr.children[4],takeCell=tr.children[5],actions=tr.children[6];
     if(status==="Activ"){
       const task=document.createElement("input");task.type="checkbox";task.className="check";task.checked=!!r.done;task.disabled=!canEdit();task.onchange=()=>updateRecord(m.id,{done:task.checked});taskCell.append(task,document.createTextNode(r.done?" Efectuat":" Restant"));
       const paidBox=document.createElement("input");paidBox.type="checkbox";paidBox.className="check";paidBox.checked=!!r.paid;paidBox.disabled=!canEdit();paidBox.onchange=()=>updateRecord(m.id,{paid:paidBox.checked});payCell.append(paidBox,document.createTextNode(r.paid?" Plătit":" Neplătit"));
       const si=sanctionInfo(m,$("week").value,r);if(si.count&&!si.waived){const b=document.createElement("span");b.className="sanc-badge"+(si.owed?"":" ok");b.title=`${si.count} sancțiuni`;b.textContent=si.owed?`+${money(si.owed)}`:"sancț. plătită";payCell.append(b)}
-    }else{taskCell.textContent="Nu se aplică";payCell.textContent="Nu se aplică"}
+      if(canEdit()){const s=document.createElement("select");s.style.minWidth="130px";s.add(new Option("— alege —",""));for(const t of takers)s.add(new Option(t,t));s.value=r.taken_by||"";s.onchange=()=>updateRecord(m.id,{taken_by:s.value||null});takeCell.append(s)}else takeCell.textContent=r.taken_by||"—";
+    }else{taskCell.textContent="Nu se aplică";payCell.textContent="Nu se aplică";takeCell.textContent="Nu se aplică"}
     if(canEdit()){actions.innerHTML=`<button class="smallbtn" data-edit="${m.id}">Editează</button><button class="smallbtn delete" data-delete="${m.id}">Șterge</button>`}
     body.append(tr);
   }
@@ -154,6 +156,6 @@ $("refreshBtn").onclick=()=>loadData().catch(e=>alert(e.message));$("week").valu
 $("amount").onchange=async()=>{if(!canEdit())return;const v=Math.max(0,Number($("amount").value)||0);const {error}=await supabase.from("app_settings").upsert({id:1,task_amount:v});if(error){alert(error.message);return}amount=v;render();notify("Valoarea taskului a fost actualizată")};
 $("sancSave").onclick=()=>saveSancSettings().catch(e=>alert(e.message));
 document.querySelectorAll("[data-sanc-filter]").forEach(b=>b.onclick=()=>{sancFilter=b.dataset.sancFilter;document.querySelectorAll("[data-sanc-filter]").forEach(x=>x.classList.toggle("active",x===b));renderSanctions()});
-setInterval(()=>{if(!$("appView").classList.contains("hidden"))render()},60000); // sanctiunile si numaratoarea se actualizeaza singure
+setInterval(()=>{if(!$("appView").classList.contains("hidden")&&!document.activeElement?.closest("#membersBody select"))render()},60000); // sanctiunile si numaratoarea se actualizeaza singure
 if(!configured){$("loginError").textContent="Aplicația nu este încă legată la Supabase. Urmează pașii din README."; $("loginForm").querySelector("button").disabled=true}
 else{supabase=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);supabase.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY")needsPassword=true;setTimeout(()=>startSession().catch(console.error),0)});startSession().catch(e=>{$("loginError").textContent=e.message})}
