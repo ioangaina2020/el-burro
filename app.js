@@ -72,9 +72,9 @@ async function render(){
     const taskCell=tr.children[3],payCell=tr.children[4],takeCell=tr.children[5],actions=tr.children[6];
     if(status==="Activ"){
       const task=document.createElement("input");task.type="checkbox";task.className="check";task.checked=!!r.done;task.disabled=!canEdit();task.onchange=()=>updateRecord(m.id,{done:task.checked});taskCell.append(task,document.createTextNode(r.done?" Efectuat":" Restant"));
-      const paidBox=document.createElement("input");paidBox.type="checkbox";paidBox.className="check";paidBox.checked=!!r.paid;paidBox.disabled=!canEdit();paidBox.onchange=()=>updateRecord(m.id,{paid:paidBox.checked,taken_by:paidBox.checked?myName:null});payCell.append(paidBox,document.createTextNode(r.paid?" Plătit":" Neplătit"));
+      const paidBox=document.createElement("input");paidBox.type="checkbox";paidBox.className="check";paidBox.checked=!!r.paid;paidBox.disabled=!canEdit();paidBox.onchange=()=>updateRecord(m.id,{paid:paidBox.checked});payCell.append(paidBox,document.createTextNode(r.paid?" Plătit":" Neplătit"));
       const si=sanctionInfo(m,$("week").value,r);if(si.count&&!si.waived){const b=document.createElement("span");b.className="sanc-badge"+(si.owed?"":" ok");b.title=`${si.count} sancțiuni`;b.textContent=si.owed?`+${money(si.owed)}`:"sancț. plătită";payCell.append(b)}
-      if(canEdit()&&r.paid){const s=document.createElement("select");s.style.minWidth="130px";s.add(new Option("— alege —",""));for(const t of takers)s.add(new Option(t,t));s.value=r.taken_by||"";s.onchange=()=>updateRecord(m.id,{taken_by:s.value||null});takeCell.append(s)}else takeCell.textContent=(r.paid&&r.taken_by)||"—";
+      if(canEdit()&&r.paid&&!r.taken_by&&myName){const b=document.createElement("button");b.className="smallbtn";b.textContent="Eu am luat";b.onclick=()=>{if(confirm(`Confirmi că tu (${myName}) ai luat banii de la ${m.name}? Nu se mai poate schimba.`))updateRecord(m.id,{taken_by:myName})};takeCell.append(b)}else takeCell.textContent=(r.paid&&r.taken_by)||"—"; // numele e pus de server (luat-de.sql)
     }else{taskCell.textContent="Nu se aplică";payCell.textContent="Nu se aplică";takeCell.textContent="Nu se aplică"}
     if(canEdit()){actions.innerHTML=`<button class="smallbtn" data-edit="${m.id}">Editează</button><button class="smallbtn delete" data-delete="${m.id}">Șterge</button>`}
     body.append(tr);
@@ -158,6 +158,6 @@ $("refreshBtn").onclick=()=>loadData().catch(e=>alert(e.message));$("week").valu
 $("amount").onchange=async()=>{if(!canEdit())return;const v=Math.max(0,Number($("amount").value)||0);const {error}=await supabase.from("app_settings").upsert({id:1,task_amount:v});if(error){alert(error.message);return}amount=v;render();notify("Valoarea taskului a fost actualizată")};
 $("sancSave").onclick=()=>saveSancSettings().catch(e=>alert(e.message));
 document.querySelectorAll("[data-sanc-filter]").forEach(b=>b.onclick=()=>{sancFilter=b.dataset.sancFilter;document.querySelectorAll("[data-sanc-filter]").forEach(x=>x.classList.toggle("active",x===b));renderSanctions()});
-setInterval(()=>{if(!$("appView").classList.contains("hidden")&&!document.activeElement?.closest("#membersBody select"))render()},60000); // sanctiunile si numaratoarea se actualizeaza singure
+setInterval(()=>{if(!$("appView").classList.contains("hidden"))render()},60000); // sanctiunile si numaratoarea se actualizeaza singure
 if(!configured){$("loginError").textContent="Aplicația nu este încă legată la Supabase. Urmează pașii din README."; $("loginForm").querySelector("button").disabled=true}
 else{supabase=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);supabase.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY")needsPassword=true;setTimeout(()=>startSession().catch(console.error),0)});startSession().catch(e=>{$("loginError").textContent=e.message})}
