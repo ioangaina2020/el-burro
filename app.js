@@ -62,8 +62,8 @@ async function loadData(){
 async function render(){
   const body=$("membersBody");body.innerHTML="";const q=$("search").value.toLocaleLowerCase("ro"),filter=$("filter").value;
   const ordered=[...members].sort((a,b)=>roles.indexOf(a.grade)-roles.indexOf(b.grade)||a.name.localeCompare(b.name,"ro"));
-  let active=0,done=0,paid=0,unpaid=0;
-  for(const m of ordered){const r=weekRecord(m.id),status=r.status||"Activ";if(status==="Activ"){active++;if(r.done)done++;if(r.paid)paid+=amount;else unpaid+=amount}
+  let active=0,done=0,paid=0,unpaid=0;const took={}; // took = cate taskuri platite a preluat fiecare administrator
+  for(const m of ordered){const r=weekRecord(m.id),status=r.status||"Activ";if(status==="Activ"){active++;if(r.done)done++;if(r.paid){paid+=amount;const k=takers.includes(r.taken_by)?r.taken_by:"";took[k]=(took[k]||0)+1}else unpaid+=amount}
     if((filter!=="all"&&status!==filter)||!m.name.toLocaleLowerCase("ro").includes(q))continue;
     const tr=document.createElement("tr");
     const statusClass=status==="Scutit"?"ex":status==="Inactivitate"?"in":"";
@@ -80,6 +80,7 @@ async function render(){
   }
   body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openMember(b.dataset.edit));body.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteMember(b.dataset.delete));
   $("empty").style.display=body.children.length?"none":"block";$("activeCount").textContent=active;$("doneCount").textContent=`${done} / ${active}`;$("paidTotal").textContent=money(paid);$("unpaidTotal").textContent=money(unpaid);
+  $("takersStats").innerHTML=[...takers,""].filter(t=>t||took[""]).map(t=>{const n=took[t]||0;return `<article class="card"><span>${t?"Preluat de "+t:"Plătit, fără „Luat de”"}</span><strong class="${t?"green":"yellow"}">${money(n*amount)}</strong><span>${n} ${n===1?"task":"taskuri"}</span></article>`}).join("");
   renderSanctions();
 }
 function renderSanctions(){
